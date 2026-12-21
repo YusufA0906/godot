@@ -472,6 +472,11 @@ bool OS::has_feature(const String &p_feature) {
 		return true;
 	}
 
+	// custom: tells the game it runs on the custom engine build.
+	if (p_feature == "custom_engine") {
+		return true;
+	}
+
 	if (p_feature == "movie") {
 		return _writing_movie;
 	}
