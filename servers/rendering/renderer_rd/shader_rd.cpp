@@ -652,6 +652,16 @@ bool ShaderRD::_load_from_cache(Version *p_version, int p_group) {
 	if (f.is_null()) {
 		const String &sha1 = _version_get_sha1(p_version);
 		print_verbose(vformat("Shader cache miss for %s", name.path_join(group_sha256[p_group]).path_join(sha1)));
+		if (OS::get_singleton()->is_stdout_verbose()) {
+			// space-game: say which shader it is, to find what the shader baker missed.
+			String what = String::utf8(p_version->uniforms.get_data()).replace("\n", " ").strip_edges();
+			for (const KeyValue<StringName, CharString> &E : p_version->code_sections) {
+				if (String(E.key) == "FRAGMENT_CODE" || String(E.key) == "COMPUTE_CODE" || String(E.key) == "PROCESS_CODE") {
+					what += " || " + String(E.key) + ": " + String::utf8(E.value.get_data()).replace("\n", " ").replace("\t", "").left(240);
+				}
+			}
+			print_line(vformat("  shader cache miss is: %s", what.left(700)));
+		}
 		return false;
 	}
 

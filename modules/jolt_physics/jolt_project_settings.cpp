@@ -61,6 +61,8 @@ void JoltProjectSettings::register_settings() {
 
 	GLOBAL_DEF(PropertyInfo(Variant::FLOAT, "physics/jolt_physics_3d/collisions/collision_margin_fraction", PROPERTY_HINT_RANGE, U"0,1,0.00001"), 0.08f);
 	GLOBAL_DEF(PropertyInfo(Variant::FLOAT, "physics/jolt_physics_3d/collisions/active_edge_threshold", PROPERTY_HINT_RANGE, U"0,90,0.01,radians_as_degrees"), Math::deg_to_rad(50.0f));
+	// space-game: build concave shapes with at least this many faces on a worker thread when their data is set (0 = off, build on first use).
+	GLOBAL_DEF(PropertyInfo(Variant::INT, "physics/jolt_physics_3d/collisions/concave_prebuild_min_faces", PROPERTY_HINT_RANGE, U"0,100000,1,or_greater"), 0);
 
 	GLOBAL_DEF(PropertyInfo(Variant::INT, "physics/jolt_physics_3d/joints/world_node", PROPERTY_HINT_ENUM, U"Node A,Node B"), JOLT_JOINT_WORLD_NODE_A);
 

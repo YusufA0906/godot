@@ -163,6 +163,8 @@ Ref<Resource> Material::create_placeholder() const {
 void Material::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_next_pass", "next_pass"), &Material::set_next_pass);
 	ClassDB::bind_method(D_METHOD("get_next_pass"), &Material::get_next_pass);
+	// space-game: lets tools/bake_runtime_shaders.gd read the shader a built-in material generates.
+	ClassDB::bind_method(D_METHOD("get_shader_rid"), &Material::get_shader_rid);
 
 	ClassDB::bind_method(D_METHOD("set_render_priority", "priority"), &Material::set_render_priority);
 	ClassDB::bind_method(D_METHOD("get_render_priority"), &Material::get_render_priority);

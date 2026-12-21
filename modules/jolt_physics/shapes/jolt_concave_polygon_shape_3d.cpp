@@ -33,7 +33,24 @@
 #include "../jolt_project_settings.h"
 #include "../misc/jolt_type_conversions.h"
 
+#include "core/config/project_settings.h"
+
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
+
+JoltConcavePolygonShape3D::~JoltConcavePolygonShape3D() {
+	_wait_prebuild();
+}
+
+void JoltConcavePolygonShape3D::_prebuild(void *p_userdata) {
+	try_build();
+}
+
+void JoltConcavePolygonShape3D::_wait_prebuild() {
+	if (prebuild_task != WorkerThreadPool::INVALID_TASK_ID) {
+		WorkerThreadPool::get_singleton()->wait_for_task_completion(prebuild_task);
+		prebuild_task = WorkerThreadPool::INVALID_TASK_ID;
+	}
+}
 
 JPH::ShapeRefC JoltConcavePolygonShape3D::_build() const {
 	const int vertex_count = (int)faces.size();
@@ -112,12 +129,19 @@ void JoltConcavePolygonShape3D::set_data(const Variant &p_data) {
 	const Variant maybe_back_face_collision = data.get("backface_collision", Variant());
 	ERR_FAIL_COND(maybe_back_face_collision.get_type() != Variant::BOOL);
 
+	_wait_prebuild(); // the worker reads `faces`
+
 	faces = maybe_faces;
 	back_face_collision = maybe_back_face_collision;
 
 	aabb = _calculate_aabb();
 
 	destroy();
+
+	const int min_faces = GLOBAL_GET_CACHED(int, "physics/jolt_physics_3d/collisions/concave_prebuild_min_faces");
+	if (min_faces > 0 && faces.size() / 3 >= min_faces) {
+		prebuild_task = WorkerThreadPool::get_singleton()->add_template_task(this, &JoltConcavePolygonShape3D::_prebuild, nullptr, false, SNAME("JoltConcavePrebuild"));
+	}
 }
 
 String JoltConcavePolygonShape3D::to_string() const {
