@@ -1,76 +1,61 @@
-# Godot Engine
+# Godot 4.8, custom build
 
-<p align="center">
-  <a href="https://godotengine.org">
-    <img src="misc/logo/logo_outlined.svg" width="400" alt="Godot Engine logo">
-  </a>
-</p>
+This is my unofficial fork of [Godot](https://github.com/godotengine/godot). It's 4.8-stable with a handful of small engine changes I needed for my own projects. It isn't made or supported by the Godot team, so if you're looking for the real engine, go to [godotengine.org](https://godotengine.org).
 
-## 2D and 3D cross-platform game engine
+Apart from the changes below it's the same as official 4.8, and projects open in either one.
 
-**[Godot Engine](https://godotengine.org) is a feature-packed, cross-platform
-game engine to create 2D and 3D games from a unified interface.** It provides a
-comprehensive set of [common tools](https://godotengine.org/features), so that
-users can focus on making games without having to reinvent the wheel. Games can
-be exported with one click to a number of platforms, including the major desktop
-platforms (Linux, macOS, Windows), mobile platforms (Android, iOS), as well as
-Web-based platforms and [consoles](https://godotengine.org/consoles).
+Windows builds (the editor and release export templates) are on the [releases page](https://github.com/YusufA0906/godot/releases/tag/4.8-stable-custom).
 
-## Free, open source and community-driven
+## What I changed
 
-Godot is completely free and open source under the very permissive [MIT license](https://godotengine.org/license).
-No strings attached, no royalties, nothing. The users' games are theirs, down
-to the last line of engine code. Godot's development is fully independent and
-community-driven, empowering users to help shape their engine to match their
-expectations. It is supported by the [Godot Foundation](https://godot.foundation/)
-not-for-profit.
+Everything is in a single commit on the `custom-4.8-stable` branch. Each change is marked with a `// custom:` comment, so they're easy to find with a search.
 
-Before being open sourced in [February 2014](https://github.com/godotengine/godot/commit/0b806ee0fc9097fa7bda7ac0109191c9c5e0a1ac),
-Godot had been developed by [Juan Linietsky](https://github.com/reduz) and
-[Ariel Manzur](https://github.com/punto-) for several years as an in-house
-engine, used to publish several work-for-hire titles.
+**The shader baker also bakes `.gdshader` files.** When you export, Godot pre-compiles the shaders inside saved materials, but it skips a plain `.gdshader` that a script turns into a material at run time. That shader then compiles on the player's machine the first time it's drawn, which shows up as a stutter. This build bakes those too. (`editor/export/shader_baker/shader_baker_export_plugin.cpp`)
 
-![Screenshot of a 3D scene in the Godot Engine editor](https://raw.githubusercontent.com/godotengine/godot-design/master/screenshots/editor_tps_demo_1920x1080.jpg)
+**Jolt can build big concave shapes in the background.** Large `ConcavePolygonShape3D` meshes like terrain take a while to build, and Jolt normally does it the first time the shape is used, which can cause a hitch. Set `physics/jolt_physics_3d/collisions/concave_prebuild_min_faces` to a face count, and any shape at least that big gets built on a worker thread as soon as its data is set. It defaults to `0`, which turns this off, so Jolt behaves the same as stock Godot unless you set it. (`modules/jolt_physics/`)
 
-## Getting the engine
+**Scripts can call `Material.get_shader_rid()`.** The method already existed in the engine, but it wasn't exposed to scripts. I needed it to get at the shader that a built-in material like `StandardMaterial3D` generates, so I could bake it ahead of time. (`scene/resources/material.cpp`)
 
-### Binary downloads
+**A `custom_engine` feature tag.** `OS.has_feature("custom_engine")` returns `true` on this build, so a project can check what it's running on:
 
-Official binaries for the Godot editor and the export templates can be found
-[on the Godot website](https://godotengine.org/download).
+```gdscript
+if OS.has_feature("custom_engine"):
+    print("Running on the custom 4.8 build")
+```
 
-### Compiling from source
+(`core/os/os.cpp`)
 
-[See the official docs](https://docs.godotengine.org/en/latest/engine_details/development/compiling)
-for compilation instructions for every supported platform.
+**Shader cache misses say which shader they were.** Run with `--verbose` and each cache miss prints the shader's uniforms and the start of its code. I used this to track down the shaders the baker was missing. (`servers/rendering/renderer_rd/shader_rd.cpp`)
 
-## Community and contributing
+## Exporting with it
 
-Godot is not only an engine but an ever-growing community of users and engine
-developers. The main community channels are listed [on the homepage](https://godotengine.org/community).
+Unzip `godot-4.8-custom-templates-windows-x86_64.zip`. Then, in Project → Export → Windows Desktop, set Custom Template → Release to `godot.windows.template_release.x86_64.exe`.
 
-The best way to get in touch with the core engine developers is to join the
-[Godot Contributors Chat](https://chat.godotengine.org).
+I've only built the release template, so Export With Debug won't work until you build a debug one yourself (`target=template_debug`).
 
-To get started contributing to the project, see the [contributing guide](CONTRIBUTING.md).
-This document also includes guidelines for reporting bugs.
+## Building it
 
-## Documentation and demos
+It builds the same way as [official Godot on Windows](https://docs.godotengine.org/en/stable/engine_details/development/compiling/compiling_for_windows.html). You need Visual Studio, Python and SCons, plus the Direct3D 12 dependencies (`python misc/scripts/install_d3d12_sdk_windows.py`).
 
-The official documentation is hosted on [Read the Docs](https://docs.godotengine.org).
-It is maintained by the Godot community in its own [GitHub repository](https://github.com/godotengine/godot-docs).
+```powershell
+git clone -b custom-4.8-stable https://github.com/YusufA0906/godot.git
+cd godot
+python -m SCons platform=windows target=editor accesskit=no d3d12=yes
+python -m SCons platform=windows target=template_release accesskit=no d3d12=yes
+```
 
-The [class reference](https://docs.godotengine.org/en/latest/classes/)
-is also accessible from the Godot editor.
+If SCons says the Direct3D 12 dependencies are missing even though you've installed them, give it the paths directly:
 
-We also maintain official demos in their own [GitHub repository](https://github.com/godotengine/godot-demo-projects)
-as well as the [Asset Store](https://store.godotengine.org/).
+```powershell
+python -m SCons platform=windows target=editor accesskit=no d3d12=yes mesa_libs=$env:LOCALAPPDATA\Godot\build_deps\mesa agility_sdk_path=$env:LOCALAPPDATA\Godot\build_deps\agility_sdk
+```
 
-There are also a number of other
-[learning resources](https://docs.godotengine.org/en/latest/community/tutorials.html)
-provided by the community, such as text and video tutorials, demos, etc.
-Consult the [community channels](https://godotengine.org/community)
-for more information.
+The builds end up in `bin/`.
 
-[![Code Triagers Badge](https://www.codetriage.com/godotengine/godot/badges/users.svg)](https://www.codetriage.com/godotengine/godot)
-[![Translate on Weblate](https://hosted.weblate.org/widgets/godot-engine/-/godot/svg-badge.svg)](https://hosted.weblate.org/engage/godot-engine/?utm_source=widget)
+## Also by me
+
+[Godot Dev Tools](https://github.com/YusufA0906/godot-dev-tools) is a set of twelve add-ons I made alongside this: an in-game inspector, a cutscene sequencer, photo mode, bug reports and more. They work on official 4.8 too.
+
+## License
+
+Godot is MIT licensed ([LICENSE.txt](LICENSE.txt)), and so are my changes. Third-party notices are in [COPYRIGHT.txt](COPYRIGHT.txt). "Godot" and the Godot logo are trademarks of the Godot Foundation, and this fork isn't affiliated with it.
